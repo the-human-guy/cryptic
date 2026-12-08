@@ -1,45 +1,16 @@
 import * as gcm from '../../../utils/aes-gcm.js'
 import * as cbc from '../../../utils/aes-cbc.js'
+import * as fileFormat from '../../../utils/aes-file-format.js'
 
 import { PasswordInput } from '../../../components/password-input.js'
 import { InputSmartCover } from '../../../components/input-smart-cover.js'
 const { useState } = React
-
-const getPackageMode = (utils) => ({
-  prepend: {
-    label: 'Prepend salt & IV',
-    description: `salt (${utils.SALT_BYTE_SIZE} bytes) + iv (${utils.IV_BYTE_SIZE} bytes) + cipherText`,
-    pack: ({ cipherText, iv, salt }) => {
-      const encryptedContentArr = new Uint8Array(cipherText)
-      let buff = new Uint8Array(
-        salt.byteLength + iv.byteLength + encryptedContentArr.byteLength,
-      )
-      buff.set(salt, 0)
-      buff.set(iv, salt.byteLength)
-      buff.set(encryptedContentArr, salt.byteLength + iv.byteLength)
-
-      return buff.buffer
-    },
-    unpack: (arrayBuffer) => {
-      const encryptedDataBuff = new Uint8Array(arrayBuffer)
-      const salt = encryptedDataBuff.slice(0, utils.SALT_BYTE_SIZE)
-      const iv = encryptedDataBuff.slice(
-        utils.SALT_BYTE_SIZE,
-        utils.SALT_BYTE_SIZE + utils.IV_BYTE_SIZE,
-      )
-      return { salt, iv }
-    },
-  },
-})
 
 // mode = 'cbc' | 'gcm'
 export const CryptographyAES = ({ mode = 'gcm', arrayBuffer, children }) => {
   const utils = mode === 'gcm' ? gcm : cbc
   const [passphrase, setPassphrase] = useState('')
   const [cryptoInfo, setCryptoInfo] = useState(null)
-  const [selectedPackageMode, selectPackageMode] = useState(
-    getPackageMode(utils)?.prepend,
-  )
   const [isKeyExtractable, selectKeyExtractability] = useState(false)
 
   const encryptAes256 = async (onSuccess) => {
@@ -48,14 +19,18 @@ export const CryptographyAES = ({ mode = 'gcm', arrayBuffer, children }) => {
     }
     if (arrayBuffer) {
       try {
+        const iterations = fileFormat.PBKDF2_ITERATIONS
+        const header = fileFormat.buildHeader(mode, iterations)
         const encrypted = await utils.encrypt({
           input: arrayBuffer,
           password: passphrase,
           extractableKey: isKeyExtractable,
+          iterations,
+          additionalData: header, // authenticated by GCM, ignored by CBC
         })
 
         setCryptoInfo(encrypted.info)
-        onSuccess(selectedPackageMode.pack(encrypted))
+        onSuccess(fileFormat.pack({ header, ...encrypted }))
       } catch (err) {
         console.error('Encryption failed: ', err)
         alert('Encryption failed')
@@ -69,17 +44,25 @@ export const CryptographyAES = ({ mode = 'gcm', arrayBuffer, children }) => {
     }
     if (arrayBuffer) {
       try {
-        const { salt, iv } = selectedPackageMode.unpack(arrayBuffer)
+        const { header, iterations, salt, iv, cipherText } =
+          fileFormat.unpack(arrayBuffer, mode)
         const decrypted = await utils.decrypt({
-          input: arrayBuffer,
+          input: cipherText,
           password: passphrase,
           iv,
           salt,
+          iterations,
+          additionalData: header || undefined,
         })
         onSuccess(decrypted)
       } catch (err) {
         console.error('Decryption failed: ', err)
-        alert('Decryption failed (wrong passphrase or corrupted file?)')
+        alert(
+          'Decryption failed: ' +
+            (err.name === 'OperationError'
+              ? 'wrong passphrase or corrupted file'
+              : err.message),
+        )
       }
     }
   }

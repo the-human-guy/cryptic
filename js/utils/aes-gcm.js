@@ -1,6 +1,13 @@
 // based on: https://github.com/bradyjoslin/webcrypto-example/blob/master/script.js
-export const SALT_BYTE_SIZE = 16
-export const IV_BYTE_SIZE = 12
+import {
+  SALT_BYTE_SIZE,
+  PBKDF2_ITERATIONS,
+  ALGORITHMS,
+} from './aes-file-format.js'
+
+export { SALT_BYTE_SIZE }
+export const IV_BYTE_SIZE = ALGORITHMS.gcm.ivByteSize // 96-bit nonce, as recommended for GCM
+export const TAG_BYTE_SIZE = 16
 
 const buff_to_base64 = (buff) =>
   btoa(
@@ -19,12 +26,12 @@ const getPasswordKey = (password) =>
     ['deriveKey'],
   )
 
-const deriveKey = (passwordKey, salt, keyUsage, extractableKey) =>
+const deriveKey = (passwordKey, salt, iterations, keyUsage, extractableKey) =>
   window.crypto.subtle.deriveKey(
     {
       name: 'PBKDF2',
       salt,
-      iterations: 250000,
+      iterations,
       hash: 'SHA-256',
     },
     passwordKey,
@@ -36,11 +43,14 @@ const deriveKey = (passwordKey, salt, keyUsage, extractableKey) =>
 /*
   secretData: ArrayBuffer,
   password: plaintext,
+  additionalData: authenticated but not encrypted data (e.g. the file header), optional
 */
 export async function encrypt({
   input: secretData,
   password,
   extractableKey = false,
+  iterations = PBKDF2_ITERATIONS,
+  additionalData,
 }) {
   const salt = window.crypto.getRandomValues(new Uint8Array(SALT_BYTE_SIZE)) // 128-bit salt
   const iv = window.crypto.getRandomValues(new Uint8Array(IV_BYTE_SIZE))
@@ -48,16 +58,18 @@ export async function encrypt({
   const aesKey = await deriveKey(
     passwordKey,
     salt,
+    iterations,
     extractableKey === true ? ['encrypt', 'decrypt'] : ['encrypt'],
     extractableKey === true,
   )
 
-  // cipherText is ArrayBuffer
+  // cipherText is ArrayBuffer: encrypted data followed by the authentication tag
   const cipherText = await window.crypto.subtle.encrypt(
     {
       name: 'AES-GCM',
       iv,
-      tagLength: 128,
+      tagLength: TAG_BYTE_SIZE * 8,
+      ...(additionalData ? { additionalData } : {}),
     },
     aesKey,
     secretData,
@@ -65,9 +77,9 @@ export async function encrypt({
 
   const cipherTextWithoutAuthTag = cipherText.slice(
     0,
-    cipherText.byteLength - 16,
+    cipherText.byteLength - TAG_BYTE_SIZE,
   )
-  const authTag = cipherText.slice(cipherText.byteLength - 16)
+  const authTag = cipherText.slice(cipherText.byteLength - TAG_BYTE_SIZE)
   let aesKeyExtracted = 'non-extractable key'
   if (extractableKey === true) {
     aesKeyExtracted = await window.crypto.subtle.exportKey('raw', aesKey)
@@ -84,6 +96,7 @@ export async function encrypt({
       authTag_base64: buff_to_base64(authTag),
       salt_base64: buff_to_base64(salt.buffer),
       iv_base64: buff_to_base64(iv.buffer),
+      pbkdf2Iterations: String(iterations),
     },
     cipherText,
     iv,
@@ -91,19 +104,34 @@ export async function encrypt({
   }
 }
 
-export async function decrypt({ input: encryptedData, password, salt, iv }) {
-  const encryptedDataBuff = new Uint8Array(encryptedData)
-  const data = encryptedDataBuff.slice(SALT_BYTE_SIZE + IV_BYTE_SIZE)
+/*
+  cipherText: encrypted data followed by the authentication tag (without salt / IV / header)
+  throws if the password is wrong or anything (incl. additionalData) was tampered with
+*/
+export async function decrypt({
+  input: cipherText,
+  password,
+  salt,
+  iv,
+  iterations = PBKDF2_ITERATIONS,
+  additionalData,
+}) {
   const passwordKey = await getPasswordKey(password)
-  const aesKey = await deriveKey(passwordKey, salt, ['decrypt'], false)
-  const decryptedContent = await window.crypto.subtle.decrypt(
+  const aesKey = await deriveKey(
+    passwordKey,
+    salt,
+    iterations,
+    ['decrypt'],
+    false,
+  )
+  return window.crypto.subtle.decrypt(
     {
       name: 'AES-GCM',
       iv,
-      tagLength: 128,
+      tagLength: TAG_BYTE_SIZE * 8,
+      ...(additionalData ? { additionalData } : {}),
     },
     aesKey,
-    data,
+    cipherText,
   )
-  return decryptedContent
 }

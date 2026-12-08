@@ -1,6 +1,14 @@
 // based on: https://github.com/bradyjoslin/webcrypto-example/blob/master/script.js
-export const SALT_BYTE_SIZE = 16
-export const IV_BYTE_SIZE = 16
+// Note: CBC only provides confidentiality. Unlike GCM it has no authentication tag, so
+// modifications of the ciphertext are not detected (WebCrypto uses PKCS#7 padding).
+import {
+  SALT_BYTE_SIZE,
+  PBKDF2_ITERATIONS,
+  ALGORITHMS,
+} from './aes-file-format.js'
+
+export { SALT_BYTE_SIZE }
+export const IV_BYTE_SIZE = ALGORITHMS.cbc.ivByteSize // one AES block
 
 const buff_to_base64 = (buff) =>
   btoa(
@@ -19,12 +27,12 @@ const getPasswordKey = (password) =>
     ['deriveKey'],
   )
 
-const deriveKey = (passwordKey, salt, keyUsage, extractableKey) =>
+const deriveKey = (passwordKey, salt, iterations, keyUsage, extractableKey) =>
   window.crypto.subtle.deriveKey(
     {
       name: 'PBKDF2',
       salt,
-      iterations: 250000,
+      iterations,
       hash: 'SHA-256',
     },
     passwordKey,
@@ -41,6 +49,7 @@ export async function encrypt({
   input: secretData,
   password,
   extractableKey = false,
+  iterations = PBKDF2_ITERATIONS,
 }) {
   const salt = window.crypto.getRandomValues(new Uint8Array(SALT_BYTE_SIZE)) // 128-bit salt
   const iv = window.crypto.getRandomValues(new Uint8Array(IV_BYTE_SIZE))
@@ -48,6 +57,7 @@ export async function encrypt({
   const aesKey = await deriveKey(
     passwordKey,
     salt,
+    iterations,
     extractableKey === true ? ['encrypt', 'decrypt'] : ['encrypt'],
     extractableKey === true,
   )
@@ -74,6 +84,7 @@ export async function encrypt({
       cipherText_base64: buff_to_base64(cipherText),
       salt_base64: buff_to_base64(salt.buffer),
       iv_base64: buff_to_base64(iv.buffer),
+      pbkdf2Iterations: String(iterations),
     },
     cipherText,
     iv,
@@ -81,18 +92,31 @@ export async function encrypt({
   }
 }
 
-export async function decrypt({ input: encryptedData, password, salt, iv }) {
-  const encryptedDataBuff = new Uint8Array(encryptedData)
-  const data = encryptedDataBuff.slice(SALT_BYTE_SIZE + IV_BYTE_SIZE)
+/*
+  cipherText: encrypted data (without salt / IV / header)
+  throws if the padding is invalid (usually: wrong password)
+*/
+export async function decrypt({
+  input: cipherText,
+  password,
+  salt,
+  iv,
+  iterations = PBKDF2_ITERATIONS,
+}) {
   const passwordKey = await getPasswordKey(password)
-  const aesKey = await deriveKey(passwordKey, salt, ['decrypt'], false)
-  const decryptedContent = await window.crypto.subtle.decrypt(
+  const aesKey = await deriveKey(
+    passwordKey,
+    salt,
+    iterations,
+    ['decrypt'],
+    false,
+  )
+  return window.crypto.subtle.decrypt(
     {
       name: 'AES-CBC',
       iv,
     },
     aesKey,
-    data,
+    cipherText,
   )
-  return decryptedContent
 }

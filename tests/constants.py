@@ -62,10 +62,15 @@ class ElementId(Enum):
     CYPHERED_TEXT_FIELD_CBC = "#cryptoInfo_cipherText_base64"
 
 
-# must match js/utils/aes-*.js
+# must match js/utils/aes-file-format.js
+MAGIC = b"CRYPTIC"
+FORMAT_VERSION = 1
+HEADER_BYTE_SIZE = len(MAGIC) + 1 + 1 + 4
+ALGORITHM_ID = {EncryptionAlgo.GCM.value: 1, EncryptionAlgo.CBC.value: 2}
 SALT_BYTE_SIZE = 16
 IV_BYTE_SIZE = {EncryptionAlgo.GCM.value: 12, EncryptionAlgo.CBC.value: 16}
-PBKDF2_ITERATIONS = 250000
+PBKDF2_ITERATIONS = 600000
+LEGACY_PBKDF2_ITERATIONS = 250000
 FILE_MAX_SIZE = 1024 * 1024 * 50
 
 NON_EXTRACTABLE_KEY = "non-extractable key"
