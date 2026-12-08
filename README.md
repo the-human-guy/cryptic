@@ -17,7 +17,29 @@ Currently it allows the following encryption modes:
 ## How to run locally
 
 Clone this repo, then:
-`bash ./host-web.sh`
+`bash ./host-web.sh` and open http://localhost:8000
+
+There is no build step: the JSX sources in `js/` are transpiled in the browser by
+[Babel standalone](https://babeljs.io/docs/babel-standalone), running inside a service worker
+(`service-worker.js`). `boot.js` registers the service worker and then loads `js/main.js`.
+
+## Dependencies
+
+All third-party libraries are pinned and vendored in `vendor/` (nothing is loaded from a CDN):
+
+| Library | Version |
+| --- | --- |
+| React / ReactDOM (UMD) | 18.3.1 |
+| @babel/standalone | 7.29.17 |
+| OpenPGP.js | 6.3.3 |
+| classless.css + themes | snapshot of classless.de, Dec 2024 |
+
+To update, change the versions in `scripts/vendor-deps.sh` and run `bash ./scripts/vendor-deps.sh`
+(it verifies the npm registry's sha512 integrity hash of every package).
+
+> Do not load Babel unpinned: Babel 8 defaults the React preset to the automatic JSX runtime
+> (`import ... from "react/jsx-runtime"`), which broke the app in 2026. The service worker also sets
+> `runtime: 'classic'` explicitly.
 
 ## Todo
 

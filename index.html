@@ -2,6 +2,11 @@
 <html lang="en" data-theme="milligram">
   <head>
     <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
     <link
       rel="icon"
       href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22>
@@ -12,24 +17,13 @@
     />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-    <!--<script src="./lib/react.production.min.js"></script>-->
+    <!-- Third-party libraries are pinned and vendored, see scripts/vendor-deps.sh -->
+    <script src="./vendor/react.production.min.js?cryptic-version=1735040546"></script>
+    <script src="./vendor/react-dom.production.min.js?cryptic-version=1735040546"></script>
+    <script src="./vendor/openpgp.min.js?cryptic-version=1735040546"></script>
 
-    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-    <!--<script src="./lib/react-dom.production.min.js"></script>-->
-
-    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-    <!--<script src="./lib/babel-standalone.min.js"></script>-->
-
-    <script src="https://unpkg.com/openpgp@6.0.1/dist/openpgp.min.js"></script>
-    <!--<script src="./lib/openpgp.min.js"></script>-->
-
-    <link rel="stylesheet" href="https://classless.de/classless.css" />
-    <!--<link rel="stylesheet" href="./lib/classless.css" />-->
-
-    <link rel="stylesheet" href="https://classless.de/addons/themes.css" />
-    <!--<link rel="stylesheet" href="./lib/classless-themes.css" />-->
-
+    <link rel="stylesheet" href="./vendor/classless.css?cryptic-version=1735040546" />
+    <link rel="stylesheet" href="./vendor/classless-themes.css?cryptic-version=1735040546" />
     <link rel="stylesheet" href="./css/index.css?cryptic-version=1735040546" />
 
     <title>Cryptic</title>
@@ -37,51 +31,10 @@
   <body>
     <div id="root"></div>
 
-    <script>
-      function onError(err) {
-        console.error('Error registering service-worker:', err)
-        document.getElementById('root').innerText = err.toString()
-      }
-
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker
-          .register('./service-worker.js', { scope: './' })
-          .then((reg) => {
-            window.serviceWorkerRegistration = reg
-            // use `await window.serviceWorkerRegistration.unregister()` to unregister the service worker
-            if (reg.installing) {
-              const sw = reg.installing || reg.waiting
-              sw.onstatechange = function () {
-                if (sw.state === 'installed') {
-                  onward()
-                }
-              }
-            } else if (reg.active) {
-              // something's not right or SW is bypassed.
-              // previously-installed SW should have redirected this request to different page
-              console.log(
-                '<p>Service Worker is installed and not functioning as intended.<p>Please contact developer.',
-              )
-            }
-          })
-          .catch(onError)
-      } else {
-        onError('Browser does not support service workers :-(')
-      }
-
-      // SW installed.  Refresh page so SW can respond with SW-enabled page.
-      function onward() {
-        setTimeout(function () {
-          window.location.reload()
-        }, 300)
-      }
-    </script>
-
+    <!-- registers the service worker (which transpiles JSX with Babel), then loads ./js/main.js -->
     <script
-      data-presets="react"
-      type="text/babel"
-      data-type="module"
-      src="./js/main.js?cryptic-version=1735040546"
+      src="./boot.js?cryptic-version=1735040546"
+      data-main="./js/main.js?cryptic-version=1735040546"
     ></script>
   </body>
 </html>

@@ -1,4 +1,4 @@
-import { App } from './js/app.js'
+import { App } from './app.js'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
