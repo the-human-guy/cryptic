@@ -171,12 +171,15 @@ export const CryptographyPGP = ({ arrayBuffer, children }) => {
           actionCopy
           actionDownload
         >
-          <input
+          {/* a textarea keeps the newlines of the armored certificate (an <input> strips them) */}
+          <textarea
             data-testid='pgp-revoc-cert-input'
             name='revocCert'
-            type='text'
             value={revocationCertificate}
-            disabled
+            placeholder='Revocation certificate'
+            rows='3'
+            style={{ width: '100%' }}
+            readOnly
           />
         </InputSmartCover>
       )}
