@@ -6,22 +6,25 @@ export function selectFile() {
     input.addEventListener(
       'change',
       (e) => {
-        resolve(e.target.files[0])
+        resolve(e.target.files[0] || null)
       },
       false,
     )
+    // the file dialog was closed without choosing a file
+    input.addEventListener('cancel', () => resolve(null), false)
     input.click()
   })
 }
 
 /* Auxiliary function to read data from a file */
 export function readFile(file, readerFunc = 'readAsText') {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.addEventListener('load', (e) => {
       resolve(e.target.result)
     })
-    reader[readerFunc]?.(file)
+    reader.addEventListener('error', () => reject(reader.error))
+    reader[readerFunc](file)
   })
 }
 
@@ -30,18 +33,21 @@ export function readFile(file, readerFunc = 'readAsText') {
 //readAsDataURL
 export async function selectFileAndRead(readerFunc = 'readAsText') {
   const file = await selectFile()
+  if (!file) return null
   const content = await readFile(file, readerFunc)
   return content
 }
 
 export const downloadFile = (file) => {
   const tempEl = document.createElement('a')
-  document.body.appendChild(tempEl)
   const url = window.URL.createObjectURL(file)
   tempEl.href = url
   tempEl.download = file.name
+  document.body.appendChild(tempEl)
   tempEl.click()
-  window.URL.revokeObjectURL(url)
+  tempEl.remove()
+  // revoking synchronously can cancel the download in some browsers
+  setTimeout(() => window.URL.revokeObjectURL(url), 60 * 1000)
 }
 
 export const downloadText = (text, fileName = 'new-file.txt') => {

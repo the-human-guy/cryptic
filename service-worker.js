@@ -1,35 +1,78 @@
-// transpile JSX using babel so it can be run in the browser, you don't need to edit this
-// if you do edit this file, call `await window.serviceWorkerRegistration.unregister()` in the browser to update it
+// Transpiles the app's JSX in the browser using Babel, so it can run without a build step.
+// If you edit this file, browsers pick up the new version on the next visit
+// (or call `await window.serviceWorkerRegistration.unregister()` in the browser).
 
-let curVersion = 0
+// Babel is vendored and pinned (see scripts/vendor-deps.sh). Do NOT load it from a CDN
+// without a version: Babel 8 changed the default JSX runtime and broke the app.
+importScripts('./vendor/babel.min.js')
 
-self.addEventListener('install', e => {
-  self.skipWaiting()
-  e.waitUntil(getBabel())
-})
-self.addEventListener('fetch', e => e.respondWith(handleRequest(e.request)))
-
-async function getBabel() {
-  const r = await fetch('https://unpkg.com/@babel/standalone/babel.min.js')
-  eval(await r.text())
+const BABEL_OPTIONS = {
+  // 'classic' emits React.createElement(...) which works with the global UMD React.
+  // ('automatic' would emit `import ... from "react/jsx-runtime"`, which browsers can't resolve.)
+  presets: [['react', { runtime: 'classic' }]],
 }
 
-async function handleRequest(request) {
-  if (typeof Babel === 'undefined') {
-    await getBabel()
+// Only the app's own sources are transpiled. Vendored libraries are served untouched.
+const APP_SRC_DIR = new URL('./js/', self.location).pathname
+
+self.addEventListener('install', () => self.skipWaiting())
+self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()))
+// A page that was loaded without the service worker (e.g. after a hard reload) asks to be claimed.
+self.addEventListener('message', (e) => {
+  if (e.data === 'claim') {
+    e.waitUntil(self.clients.claim())
   }
-  const url = new URL(request.url)
-  const r = await fetch(request)
-  if (r.status === 200 && url.host === location.host && (url.pathname.endsWith('.jsx') || url.pathname.endsWith('.js')) && !url.pathname.startsWith('./lib') && !url.pathname.startsWith('/lib') && !url.pathname.includes('/lib')) {
-    const parsedVersion = request.url.split('?cryptic-version=')[1] || undefined
-    if (!!parsedVersion && parsedVersion !== curVersion) {
-      curVersion = parsedVersion
-    }
-    let jsx = await r.text()
-    jsx = jsx.replaceAll(/(?<=import.*)(.js')/g, `.js?cryptic-version=${curVersion}'`)
-    const js = Babel.transform(jsx, {presets: ['react']}).code
-    return new Response(js, r)
-  } else {
-    return r
+})
+
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url)
+  if (
+    e.request.method === 'GET' &&
+    url.origin === self.location.origin &&
+    url.pathname.startsWith(APP_SRC_DIR) &&
+    url.pathname.endsWith('.js')
+  ) {
+    e.respondWith(transpile(e.request, url))
   }
+})
+
+// propagate the cache-busting version param to imported modules
+const addVersionToImports = (code, version) =>
+  code.replace(
+    /(\bfrom\s*|\bimport\s*\(?\s*)(['"])(\.{1,2}\/[^'"?]+\.js)\2/g,
+    (_, prefix, quote, path) =>
+      `${prefix}${quote}${path}?cryptic-version=${encodeURIComponent(version)}${quote}`,
+  )
+
+async function transpile(request, url) {
+  const response = await fetch(request)
+  if (response.status !== 200) {
+    return response
+  }
+  const source = await response.text()
+  let code
+  try {
+    code = Babel.transform(source, {
+      ...BABEL_OPTIONS,
+      filename: url.pathname,
+    }).code
+  } catch (err) {
+    console.error(err)
+    code = `throw new SyntaxError(${JSON.stringify(
+      `Babel failed to transpile ${url.pathname}: ${err.message}`,
+    )})`
+  }
+  const version = url.searchParams.get('cryptic-version')
+  if (version) {
+    code = addVersionToImports(code, version)
+  }
+  const headers = new Headers(response.headers)
+  headers.set('Content-Type', 'text/javascript; charset=utf-8')
+  headers.delete('Content-Length')
+  headers.delete('Content-Encoding')
+  return new Response(code, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  })
 }
