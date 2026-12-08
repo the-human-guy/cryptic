@@ -32,7 +32,6 @@ export const encrypt = async ({
     format: 'binary',
     // signingKeys: privateKey // optional
   })
-  console.log(encrypted)
 
   return encrypted
 }
@@ -47,14 +46,13 @@ export const decrypt = async ({
   input: encryptedData,
   verificationPublicKey,
 }) => {
-  const privateKey = passphrase
-    ? await openpgp.decryptKey({
-        privateKey: await openpgp.readPrivateKey({
-          armoredKey: privateKeyArmored,
-        }),
-        passphrase,
-      })
-    : await openpgp.readPrivateKey({ armoredKey: privateKeyArmored })
+  const armoredPrivateKey = await openpgp.readPrivateKey({
+    armoredKey: privateKeyArmored,
+  })
+  // an unprotected key can't be "decrypted" (openpgp throws), so a passphrase is only used when needed
+  const privateKey = armoredPrivateKey.isDecrypted()
+    ? armoredPrivateKey
+    : await openpgp.decryptKey({ privateKey: armoredPrivateKey, passphrase })
 
   const encryptedMessage = await openpgp.readMessage({
     binaryMessage: new Uint8Array(encryptedData), // parse encrypted bytes
@@ -68,7 +66,6 @@ export const decrypt = async ({
     format: 'binary',
   })
 
-  console.log(decrypted)
   // check signature validity (signed messages only)
   if (verificationPublicKey) {
     try {

@@ -43,7 +43,6 @@ To update, change the versions in `scripts/vendor-deps.sh` and run `bash ./scrip
 
 ## Todo
 
-- Cover with tests
 - AES-CTR
 - PGP: allow users to choose type (ecc) and openpgp.enums.curve
 - More editor & preview modes
@@ -52,20 +51,20 @@ To update, change the versions in `scripts/vendor-deps.sh` and run `bash ./scrip
 `cp ./pre-commit ./.git/hooks/pre-commit && chmod +x ./.git/hooks/pre-commit`
 
 ## How to run tests locally
+
+The tests are end-to-end tests with [Playwright](https://playwright.dev/python/) and pytest.
+They start a local web server automatically.
+
 ```
 python3 -m venv .venv
-source .venv/bin/activate
+source .venv/bin/activate        # fish: source .venv/bin/activate.fish
 pip install -r requirements.txt
 playwright install chromium
 pytest tests/
 ```
 
-Fish shell:
+Options:
 
-```
-python3 -m venv .venv
-source .venv/bin/activate.fish
-pip install -r requirements.txt
-playwright install chromium
-pytest tests/
-```
+- `pytest tests/ --headed` to watch the browser, `-k pgp` to run a subset
+- `CRYPTIC_URL=https://the-human-guy.github.io/cryptic/ pytest tests/` to test a deployed instance
+- `CHROMIUM_EXECUTABLE=/path/to/chrome pytest tests/` to use an already installed Chromium

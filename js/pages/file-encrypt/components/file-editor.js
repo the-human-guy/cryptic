@@ -34,7 +34,7 @@ export const FileEditor = ({ onSave, file: originalFile }) => {
   }
 
   useEffect(() => {
-    (async () => {
+    ;(async () => {
       await resetToOriginalFile()
 
       if (originalFile.size <= FILE_AUTOEDIT_SIZE) {
@@ -104,7 +104,9 @@ ${fileContent}
       >
         <option value={false}>Edit as</option>
         {Object.entries(EDIT_MODE).map(([mode, value]) => (
-          <option value={value}>{mode}</option>
+          <option key={value} value={value}>
+            {mode}
+          </option>
         ))}
       </select>
 
@@ -115,19 +117,21 @@ ${fileContent}
       >
         <option value={false}>Preview</option>
         {Object.entries(PREVIEW_MODE).map(([mode, value]) => (
-          <option value={value}>{mode}</option>
+          <option key={value} value={value}>
+            {mode}
+          </option>
         ))}
       </select>
 
-      <div class='row'>
+      <div className='row'>
         {editMode === EDIT_MODE.TEXT && (
-          <div class='col'>
+          <div className='col'>
             <textarea
               onChange={(e) => setFileContent(e.target.value)}
               data-testid={`file-editor-mode-${EDIT_MODE.TEXT}-input`}
               cols='30'
               rows='33'
-              value={fileContent}
+              value={fileContent ?? ''}
               style={{ width: '100%' }}
             />
           </div>
@@ -135,16 +139,17 @@ ${fileContent}
 
         {previewMode === PREVIEW_MODE.HTML && (
           <div
-            class='col editor-preview-container'
+            className='col editor-preview-container'
             data-testid={`file-editor-mode-${PREVIEW_MODE.HTML}-preview`}
           >
-            <iframe sandbox='' srcdoc={fileContent}></iframe>
+            {/* sandbox='' disallows scripts etc.: never relax it, the file may be untrusted */}
+            <iframe sandbox='' srcDoc={fileContent ?? ''}></iframe>
           </div>
         )}
 
         {previewMode === PREVIEW_MODE.IMG && (
           <div
-            class='col editor-preview-container'
+            className='col editor-preview-container'
             data-testid={`file-editor-mode-${PREVIEW_MODE.IMG}-preview`}
           >
             <FileEditorImagePreview file={originalFile} />

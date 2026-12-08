@@ -12,6 +12,14 @@ const FILE_MAX_SIZE_LABEL = 'max. 50MB'
 
 let newFileCounter = 0
 
+// stable React keys for File objects
+const fileKeys = new WeakMap()
+let fileKeyCounter = 0
+const fileKey = (file) => {
+  if (!fileKeys.has(file)) fileKeys.set(file, ++fileKeyCounter)
+  return fileKeys.get(file)
+}
+
 export function FileEncryptPage() {
   const [filesList, setFilesList] = useState([])
   const [selectedFile, selectFile] = useState(null)
@@ -35,8 +43,6 @@ export function FileEncryptPage() {
     if (file.size > FILE_MAX_SIZE) {
       return alert(FILE_MAX_SIZE_LABEL)
     }
-    console.log(files)
-
     addFileToList(file)
   }
 
@@ -48,8 +54,8 @@ export function FileEncryptPage() {
 
   return (
     <main style={{ paddingBottom: '7rem' }}>
-      <div class='row'>
-        <div class='col-2'>
+      <div className='row'>
+        <div className='col-2'>
           {/* file input */}
           <div>
             <label
@@ -110,11 +116,12 @@ export function FileEncryptPage() {
           <div className='file-list' data-testid='file-list'>
             {filesList.map((file, i) => (
               <div
+                key={fileKey(file)}
                 className='file-list__item'
                 data-testid={`file-list-item-${i}`}
               >
                 <button
-                  className={`file-list__filename ${file === selectedFile && 'file-list__filename--selected'}`}
+                  className={`file-list__filename ${file === selectedFile ? 'file-list__filename--selected' : ''}`}
                   tabIndex='0'
                   data-testid={`file-list-item-${i}-filename`}
                   onClick={() => selectFile(file)}
@@ -142,7 +149,7 @@ export function FileEncryptPage() {
 
         {!!selectedFile && (
           <>
-            <div class='col'>
+            <div className='col'>
               <div className='card info'>
                 <p>File Info</p>
                 <div>
@@ -154,7 +161,7 @@ export function FileEncryptPage() {
                 <div>
                   <span>Last modified date:</span>{' '}
                   <span data-testid='file-info-modified-date'>
-                    {selectedFile.lastModifiedDate?.toString()}
+                    {new Date(selectedFile.lastModified).toString()}
                   </span>
                 </div>
                 <div>
@@ -175,7 +182,7 @@ export function FileEncryptPage() {
               </div>
 
               {!!usingEditor && (
-                <div class='card info'>
+                <div className='card info'>
                   <p>Editor</p>
                   <FileEditor
                     file={selectedFile}
@@ -185,7 +192,7 @@ export function FileEncryptPage() {
               )}
             </div>
 
-            <div class='col-5'>
+            <div className='col-5'>
               <Cryptography
                 file={selectedFile}
                 onFileEncrypt={addFileToList}

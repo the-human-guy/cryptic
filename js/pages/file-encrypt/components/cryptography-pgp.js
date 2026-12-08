@@ -17,12 +17,16 @@ export const CryptographyPGP = ({ arrayBuffer, children }) => {
   const [revocationCertificate, setRevocationCertificate] = useState('')
   const [cryptoInfo, setCryptoInfo] = useState(null)
   const onGenerateKeys = async () => {
-    const { privateKey, publicKey, revocationCertificate } = await generateKeys(
-      { passphrase },
-    )
-    setPrivateKey(privateKey)
-    setPublicKey(publicKey)
-    setRevocationCertificate(revocationCertificate)
+    try {
+      const { privateKey, publicKey, revocationCertificate } =
+        await generateKeys({ passphrase })
+      setPrivateKey(privateKey)
+      setPublicKey(publicKey)
+      setRevocationCertificate(revocationCertificate)
+    } catch (err) {
+      console.error('Key generation failed: ', err)
+      alert('Key generation failed: ' + err.message)
+    }
   }
 
   const onDownloadKeys = async () => {
@@ -39,13 +43,11 @@ export const CryptographyPGP = ({ arrayBuffer, children }) => {
           // signingPrivateKeyArmored,
         })
 
-        console.log('encrypted: ', encrypted)
-        // setCryptoInfo(encrypted?.info)
-        //onSuccess(selectedPackageMode.pack(encrypted));
-        onSuccess(encrypted?.buffer)
+        // pass the Uint8Array itself: its .buffer may be larger than the view
+        onSuccess(encrypted)
       } catch (err) {
         console.error('Encryption failed: ', err)
-        alert('Encryption failed')
+        alert('Encryption failed: ' + err.message)
       }
     }
   }
@@ -60,11 +62,10 @@ export const CryptographyPGP = ({ arrayBuffer, children }) => {
           privateKeyArmored: privateKey,
           // verificationPublicKey,
         })
-        console.log(decrypted)
         onSuccess(decrypted)
       } catch (err) {
         console.error('Decryption failed: ', err)
-        alert('Decryption failed')
+        alert('Decryption failed: ' + err.message)
       }
     }
   }
@@ -74,9 +75,11 @@ export const CryptographyPGP = ({ arrayBuffer, children }) => {
       <button
         data-testid='pgp-btn-upload-keys'
         onClick={async () => {
-          const { privKey, pubKey } = parseKeys(await selectFileAndRead())
-          setPrivateKey(privKey)
-          setPublicKey(pubKey)
+          const text = await selectFileAndRead()
+          if (text == null) return
+          const { privKey, pubKey } = parseKeys(text)
+          setPrivateKey(privKey || '')
+          setPublicKey(pubKey || '')
         }}
       >
         Upload keys
@@ -108,6 +111,7 @@ export const CryptographyPGP = ({ arrayBuffer, children }) => {
           onChange={setPrivateKey}
           value={privateKey}
           name='privateKey'
+          data-testid='pgp-privkey-cover'
           actionCopy
           actionDownload
           actionUpload
@@ -133,6 +137,7 @@ export const CryptographyPGP = ({ arrayBuffer, children }) => {
           onChange={setPublicKey}
           value={publicKey}
           name='publicKey'
+          data-testid='pgp-pubkey-cover'
           actionCopy
           actionDownload
           actionUpload
@@ -162,6 +167,7 @@ export const CryptographyPGP = ({ arrayBuffer, children }) => {
         <InputSmartCover
           value={revocationCertificate}
           name='revocCert'
+          data-testid='pgp-revoc-cert-cover'
           actionCopy
           actionDownload
         >

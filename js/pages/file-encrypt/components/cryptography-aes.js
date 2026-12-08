@@ -43,7 +43,10 @@ export const CryptographyAES = ({ mode = 'gcm', arrayBuffer, children }) => {
   const [isKeyExtractable, selectKeyExtractability] = useState(false)
 
   const encryptAes256 = async (onSuccess) => {
-    if (arrayBuffer && passphrase) {
+    if (!passphrase) {
+      return alert('Please enter a passphrase')
+    }
+    if (arrayBuffer) {
       try {
         const encrypted = await utils.encrypt({
           input: arrayBuffer,
@@ -51,7 +54,7 @@ export const CryptographyAES = ({ mode = 'gcm', arrayBuffer, children }) => {
           extractableKey: isKeyExtractable,
         })
 
-        setCryptoInfo(encrypted?.info)
+        setCryptoInfo(encrypted.info)
         onSuccess(selectedPackageMode.pack(encrypted))
       } catch (err) {
         console.error('Encryption failed: ', err)
@@ -61,7 +64,10 @@ export const CryptographyAES = ({ mode = 'gcm', arrayBuffer, children }) => {
   }
 
   const decryptAes256 = async (onSuccess) => {
-    if (arrayBuffer && passphrase) {
+    if (!passphrase) {
+      return alert('Please enter a passphrase')
+    }
+    if (arrayBuffer) {
       try {
         const { salt, iv } = selectedPackageMode.unpack(arrayBuffer)
         const decrypted = await utils.decrypt({
@@ -70,11 +76,10 @@ export const CryptographyAES = ({ mode = 'gcm', arrayBuffer, children }) => {
           iv,
           salt,
         })
-        console.log(decrypted)
         onSuccess(decrypted)
       } catch (err) {
         console.error('Decryption failed: ', err)
-        alert('Decryption failed')
+        alert('Decryption failed (wrong passphrase or corrupted file?)')
       }
     }
   }
@@ -93,25 +98,25 @@ export const CryptographyAES = ({ mode = 'gcm', arrayBuffer, children }) => {
       <legend>Cryptography</legend>
 
       <select
-        onChange={(e) => selectKeyExtractability(e.target.value)}
-        value={isKeyExtractable}
+        onChange={(e) => selectKeyExtractability(e.target.value === 'true')}
+        value={String(isKeyExtractable)}
         data-testid={`aes-key-extractability-selector`}
       >
-        <option value={false}>
+        <option value='false'>
           Non-extractable AES key (safe, encrypt-only)
         </option>
-        <option value={true}>
+        <option value='true'>
           Extractable AES key (unsafe, encrypt+decrypt)
         </option>
       </select>
 
       {!!cryptoInfo && (
-        <details class='card'>
+        <details className='card'>
           <summary>Details</summary>
           <div className='pt-1'>
             {Object.entries(cryptoInfo).map(([propName, propValue]) => (
-              <>
-                <label for={'cryptoInfo_' + propName}>
+              <React.Fragment key={propName}>
+                <label htmlFor={'cryptoInfo_' + propName}>
                   <b>{propName}</b>
                 </label>
 
@@ -129,7 +134,7 @@ export const CryptographyAES = ({ mode = 'gcm', arrayBuffer, children }) => {
                     disabled
                   />
                 </InputSmartCover>
-              </>
+              </React.Fragment>
             ))}
           </div>
         </details>

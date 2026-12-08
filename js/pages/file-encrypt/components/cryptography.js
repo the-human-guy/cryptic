@@ -28,10 +28,19 @@ export const Cryptography = (props) => {
   const [fileArrayBuffer, setFileArrayBuffer] = useState(null)
 
   useEffect(() => {
-    ;(async () => {
-      const fileContent = await readFile(file, 'readAsArrayBuffer')
-      setFileArrayBuffer(fileContent)
-    })()
+    // never keep the previous file's contents around while the new one is read,
+    // otherwise "Encrypt" could encrypt the wrong file
+    let cancelled = false
+    setFileArrayBuffer(null)
+    readFile(file, 'readAsArrayBuffer')
+      .then((fileContent) => !cancelled && setFileArrayBuffer(fileContent))
+      .catch((err) => {
+        console.error('Reading file failed: ', err)
+        alert('Reading file failed')
+      })
+    return () => {
+      cancelled = true
+    }
   }, [file])
 
   const onFileEncrypt = (buffer, ...args) => {
@@ -60,32 +69,35 @@ export const Cryptography = (props) => {
         data-testid='crypto-algo-selector'
       >
         {Object.entries(CRYPTO_ALGO).map(([key, algo]) => (
-          <option value={key}>{algo.label}</option>
+          <option key={key} value={key}>
+            {algo.label}
+          </option>
         ))}
       </select>
 
-      {!!fileArrayBuffer && (
-        <CryptoComponent arrayBuffer={fileArrayBuffer}>
-          {({ onEncrypt, onDecrypt }) => (
-            <div>
-              <button
-                type='button'
-                data-testid='crypto-btn-encrypt'
-                onClick={() => onEncrypt(onFileEncrypt)}
-              >
-                Encrypt
-              </button>
-              <button
-                type='button'
-                data-testid='crypto-btn-decrypt'
-                onClick={() => onDecrypt(onFileDecrypt)}
-              >
-                Decrypt
-              </button>
-            </div>
-          )}
-        </CryptoComponent>
-      )}
+      {/* stays mounted while a file is being read, so passphrase/keys are kept */}
+      <CryptoComponent arrayBuffer={fileArrayBuffer}>
+        {({ onEncrypt, onDecrypt }) => (
+          <div>
+            <button
+              type='button'
+              data-testid='crypto-btn-encrypt'
+              disabled={!fileArrayBuffer}
+              onClick={() => onEncrypt(onFileEncrypt)}
+            >
+              Encrypt
+            </button>
+            <button
+              type='button'
+              data-testid='crypto-btn-decrypt'
+              disabled={!fileArrayBuffer}
+              onClick={() => onDecrypt(onFileDecrypt)}
+            >
+              Decrypt
+            </button>
+          </div>
+        )}
+      </CryptoComponent>
     </div>
   )
 }

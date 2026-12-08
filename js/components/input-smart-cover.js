@@ -37,7 +37,7 @@ export const InputSmartCover = ({
             data-testid='isc-upload'
             onClick={async () => {
               const fileContents = await selectFileAndRead()
-              onChange(fileContents)
+              if (fileContents != null) onChange(fileContents)
             }}
           >
             📁
