@@ -103,7 +103,7 @@ pytest tests/
 Options:
 
 - `pytest tests/ --headed` to watch the browser, `-k pgp` to run a subset
-- `CRYPTIC_URL=https://the-human-guy.github.io/cryptic/ pytest tests/` to test a deployed instance
+- `pytest tests/ --base-url https://the-human-guy.github.io/cryptic/` to test a running instance instead of a local server (or set `PYTEST_BASE_URL`)
 - `CHROMIUM_EXECUTABLE=/path/to/chrome pytest tests/` to use an already installed Chromium
 
 ## About

@@ -24,14 +24,14 @@ def test_pgp_generate_keys_encrypt_decrypt_roundtrip(cryptic_page, passphrase, c
     assert "BEGIN PGP PUBLIC KEY BLOCK" in revocation
 
     cryptic_page.pgp_encrypt_selected()
-    _, encrypted = cryptic_page.download_file(1)
+    _, encrypted = cryptic_page.download_file("enc-secret.bin")
     # a binary OpenPGP message (first byte is a packet header)
     assert encrypted[0] & 0x80
     assert len(encrypted) > len(content)
     assert cryptic_page.file_info()["size"] == len(encrypted)
 
     cryptic_page.pgp_decrypt_selected()
-    _, decrypted = cryptic_page.download_file(2)
+    _, decrypted = cryptic_page.download_file("dec-enc-secret.bin")
     assert decrypted == content
 
 
@@ -51,7 +51,7 @@ def test_pgp_unprotected_key_ignores_passphrase(cryptic_page):
     cryptic_page.pgp_encrypt_selected()
     cryptic_page.pgp_enter_passphrase("something typed by mistake")
     cryptic_page.pgp_decrypt_selected()
-    _, decrypted = cryptic_page.download_file(2)
+    _, decrypted = cryptic_page.download_file("dec-enc-a.txt")
     assert decrypted == b"secret"
 
 
@@ -105,7 +105,7 @@ def test_pgp_download_and_upload_keys(cryptic_page):
     expect(cryptic_page.pgp_public_key()).to_have_value(public_key.strip())
 
     cryptic_page.pgp_decrypt_selected()
-    _, decrypted = cryptic_page.download_file(2)
+    _, decrypted = cryptic_page.download_file("dec-enc-a.txt")
     assert decrypted == b"secret"
 
 
@@ -134,7 +134,7 @@ def test_pgp_key_fields_upload_download_copy(cryptic_page):
     cryptic_page.pgp_public_key().fill(public_key)
     cryptic_page.pgp_encrypt_selected()
     cryptic_page.pgp_decrypt_selected()
-    _, decrypted = cryptic_page.download_file(2)
+    _, decrypted = cryptic_page.download_file("dec-enc-a.txt")
     assert decrypted == b"secret"
 
 
@@ -155,9 +155,9 @@ def test_pgp_keys_are_kept_when_switching_files(cryptic_page):
     cryptic_page.upload_file("b.txt", b"content b")
     cryptic_page.pgp_generate_keys("")
     keys = cryptic_page.pgp_keys()
-    cryptic_page.select_file(0)
+    cryptic_page.select_file("a.txt")
     assert cryptic_page.pgp_keys() == keys
     cryptic_page.pgp_encrypt_selected()
     cryptic_page.pgp_decrypt_selected()
-    _, decrypted = cryptic_page.download_file(3)
+    _, decrypted = cryptic_page.download_file("dec-enc-a.txt")
     assert decrypted == b"content a"

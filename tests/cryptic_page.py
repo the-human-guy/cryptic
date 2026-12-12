@@ -95,8 +95,15 @@ class CrypticPage:
         fc_info.value.set_files(files=[{"name": name, "mimeType": mime_type, "buffer": content}])
         return self
 
-    def file_list_item(self, index: int) -> Locator:
-        return self.by_test_id(f"file-list-item-{index}")
+    def file_list_item(self, name: str, occurrence: int | None = None) -> Locator:
+        """The file list entry with exactly this file name.
+
+        If several files have the same name (e.g. a file encrypted twice), pass `occurrence`
+        (0 = first in the list); otherwise Playwright raises because the locator is ambiguous.
+        """
+        filename = self.page.locator(".file-list__filename", has_text=re.compile(f"^{re.escape(name)}$"))
+        items = self.by_test_id(DataTestId.FILE_LIST.value).locator(".file-list__item").filter(has=filename)
+        return items if occurrence is None else items.nth(occurrence)
 
     def file_names(self) -> list[str]:
         return [
@@ -107,16 +114,17 @@ class CrypticPage:
     def expect_file_names(self, names: list[str]):
         expect(self.by_test_id(DataTestId.FILE_LIST.value).locator(".file-list__filename")).to_have_text(names)
 
-    def select_file(self, index: int):
-        self.click_element(f"file-list-item-{index}-filename")
+    def select_file(self, name: str, occurrence: int | None = None):
+        self.file_list_item(name, occurrence).locator(".file-list__filename").click()
         return self
 
-    def remove_file(self, index: int):
-        self.click_element(f"file-list-item-{index}-remove")
+    def remove_file(self, name: str, occurrence: int | None = None):
+        self.file_list_item(name, occurrence).get_by_title("Remove").click()
         return self
 
-    def download_file(self, index: int) -> tuple[str, bytes]:
-        return self.expect_download(lambda: self.click_element(f"file-list-item-{index}-save"))
+    def download_file(self, name: str, occurrence: int | None = None) -> tuple[str, bytes]:
+        item = self.file_list_item(name, occurrence)
+        return self.expect_download(lambda: item.get_by_title("Download").click())
 
     def selected_file_name(self) -> str:
         return self.page.locator(".file-list__filename--selected").inner_text().strip()

@@ -96,7 +96,7 @@ def test_aes_encrypted_file_format(cryptic_page, algo):
     info = cryptic_page.file_info()
     assert info["type"] == "text/plain"
 
-    _, encrypted = cryptic_page.download_file(1)
+    _, encrypted = cryptic_page.download_file("enc-hello.txt")
     assert info["size"] == len(encrypted)
     cryptic_page.click_details()
     details = cryptic_page.crypto_details()
@@ -129,14 +129,14 @@ def test_aes_encrypt_decrypt_roundtrip(cryptic_page, algo, content):
     password = "Wa1t4!t_ dUmbA$$"
     cryptic_page.upload_file("secret.bin", content, "application/octet-stream")
     cryptic_page.aes_encrypt_selected(algo, password)
-    _, encrypted = cryptic_page.download_file(1)
+    _, encrypted = cryptic_page.download_file("enc-secret.bin")
     assert content not in encrypted or content == b""
 
     # the passphrase is kept, the encrypted file is selected: decrypt it right away
     cryptic_page.click_decrypt_button()
     cryptic_page.expect_selected_file("dec-enc-secret.bin")
     cryptic_page.expect_file_names(["secret.bin", "enc-secret.bin", "dec-enc-secret.bin"])
-    name, decrypted = cryptic_page.download_file(2)
+    name, decrypted = cryptic_page.download_file("dec-enc-secret.bin")
     assert name == "dec-enc-secret.bin"
     assert decrypted == content
 
@@ -147,7 +147,7 @@ def test_aes_encrypted_file_can_be_decrypted_elsewhere(cryptic_page, algo):
     content = os.urandom(1000)
     cryptic_page.upload_file("secret.bin", content, "application/octet-stream")
     cryptic_page.aes_encrypt_selected(algo, "correct horse battery staple")
-    _, encrypted = cryptic_page.download_file(1)
+    _, encrypted = cryptic_page.download_file("enc-secret.bin")
     assert decrypt_file(encrypted, "correct horse battery staple", algo) == content
 
 
@@ -159,7 +159,7 @@ def test_aes_decrypts_file_encrypted_elsewhere(cryptic_page, algo):
     cryptic_page.enter_password("s3cret")
     cryptic_page.click_decrypt_button()
     cryptic_page.expect_selected_file("dec-ext.enc")
-    _, decrypted = cryptic_page.download_file(1)
+    _, decrypted = cryptic_page.download_file("dec-ext.enc")
     assert decrypted == content
 
 
@@ -181,7 +181,7 @@ def test_aes_decrypt_with_wrong_password_fails(cryptic_page, algo):
         if names == ["secret.enc"]:
             assert cryptic_page.dialogs and cryptic_page.dialogs[-1].startswith("Decryption failed")
         else:  # a wrong key happened to produce valid padding: output is garbage, never the plaintext
-            _, data = cryptic_page.download_file(1)
+            _, data = cryptic_page.download_file("dec-secret.enc")
             assert data != content
 
 
@@ -230,7 +230,7 @@ def test_aes_key_extractability_can_be_switched_back(cryptic_page):
     cryptic_page.click_details()
     assert len(b64decode(cryptic_page.get_aes_key())) == 32
 
-    cryptic_page.select_file(0)
+    cryptic_page.select_file("a.txt")
     cryptic_page.select_aes_key_extractability("false")
     cryptic_page.click_encrypt_button()
     expect(cryptic_page.page.locator(".file-list__filename")).to_have_count(3)
@@ -241,11 +241,11 @@ def test_aes_key_extractability_can_be_switched_back(cryptic_page):
 def test_aes_encryption_is_randomized(cryptic_page, algo):
     cryptic_page.upload_file("a.txt", b"same content")
     cryptic_page.aes_encrypt_selected(algo, "pass")
-    cryptic_page.select_file(0)
+    cryptic_page.select_file("a.txt")
     cryptic_page.click_encrypt_button()
     expect(cryptic_page.page.locator(".file-list__filename")).to_have_count(3)
-    _, first = cryptic_page.download_file(1)
-    _, second = cryptic_page.download_file(2)
+    _, first = cryptic_page.download_file("enc-a.txt", occurrence=0)
+    _, second = cryptic_page.download_file("enc-a.txt", occurrence=1)
     assert parse_file(first, algo)["salt"] != parse_file(second, algo)["salt"]
     assert first != second
 
@@ -270,10 +270,10 @@ def test_switching_files_keeps_passphrase_and_uses_selected_file(cryptic_page):
     cryptic_page.upload_file("b.txt", b"content b")
     cryptic_page.select_crypto_algorithm(EncryptionAlgo.GCM.value)
     cryptic_page.enter_password("pass")
-    cryptic_page.select_file(0)
+    cryptic_page.select_file("a.txt")
     cryptic_page.click_encrypt_button()
     cryptic_page.expect_selected_file("enc-a.txt")
-    _, encrypted = cryptic_page.download_file(2)
+    _, encrypted = cryptic_page.download_file("enc-a.txt")
     assert decrypt_file(encrypted, "pass", EncryptionAlgo.GCM.value) == b"content a"
 
 
@@ -295,7 +295,7 @@ def decrypt_in_app(cryptic_page, data: bytes, algo: str, password: str):
     cryptic_page.click_decrypt_button()
     for _ in range(100):
         if "dec-file.enc" in cryptic_page.file_names():
-            return cryptic_page.download_file(len(cryptic_page.file_names()) - 1)[1]
+            return cryptic_page.download_file("dec-file.enc")[1]
         if len(cryptic_page.dialogs) > dialogs:
             return None
         cryptic_page.page.wait_for_timeout(100)
@@ -331,7 +331,7 @@ def test_aes_gcm_authenticates_header_as_additional_data(cryptic_page):
     content = b"aad check"
     cryptic_page.upload_file("a.txt", content)
     cryptic_page.aes_encrypt_selected(EncryptionAlgo.GCM.value, "pass")
-    _, encrypted = cryptic_page.download_file(1)
+    _, encrypted = cryptic_page.download_file("enc-a.txt")
     parts = parse_file(encrypted, EncryptionAlgo.GCM.value)
     key = derive_key("pass", parts["salt"], parts["iterations"])
     ct, tag = parts["cipher_text"][:-16], parts["cipher_text"][-16:]
@@ -376,7 +376,7 @@ def test_aes_cbc_file_can_be_decrypted_with_openssl_cli(cryptic_page, tmp_path):
     password = "openssl pass"
     cryptic_page.upload_file("a.txt", content)
     cryptic_page.aes_encrypt_selected(EncryptionAlgo.CBC.value, password)
-    _, encrypted = cryptic_page.download_file(1)
+    _, encrypted = cryptic_page.download_file("enc-a.txt")
     parts = parse_file(encrypted, EncryptionAlgo.CBC.value)
 
     key = subprocess.run(
