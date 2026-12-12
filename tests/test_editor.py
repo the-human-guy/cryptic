@@ -28,10 +28,10 @@ def test_edit_and_save_new_file(cryptic_page):
     assert info["size"] == len("Hello world ✨".encode())
     assert info["type"] == "text/plain"
     expect(cryptic_page.editor_textarea()).to_have_value("Hello world ✨")
-    _, data = cryptic_page.download_file(1)
+    _, data = cryptic_page.download_file("new-new-file-1")
     assert data.decode() == "Hello world ✨"
     # the original file is unchanged
-    _, original = cryptic_page.download_file(0)
+    _, original = cryptic_page.download_file("new-file-1")
     assert original == b""
 
 
@@ -43,7 +43,7 @@ def test_edit_uploaded_file(cryptic_page):
     cryptic_page.enter_text_to_encrypt("line 1\nline 2\nline 3")
     cryptic_page.click_save_file_button()
     cryptic_page.expect_selected_file("new-notes.txt")
-    _, data = cryptic_page.download_file(1)
+    _, data = cryptic_page.download_file("new-notes.txt")
     assert data == b"line 1\nline 2\nline 3"
     # the "Edit" button toggles the editor
     cryptic_page.toggle_editor()
@@ -70,7 +70,7 @@ def test_editor_switches_content_when_another_file_is_selected(cryptic_page):
     cryptic_page.upload_file("b.txt", b"content b")
     cryptic_page.toggle_editor()
     expect(cryptic_page.editor_textarea()).to_have_value("content b")
-    cryptic_page.select_file(0)
+    cryptic_page.select_file("a.txt")
     expect(cryptic_page.editor_textarea()).to_have_value("content a")
 
 

@@ -50,7 +50,7 @@ def test_select_file_from_list(cryptic_page):
     cryptic_page.upload_file("bb.txt", b"bb")
     cryptic_page.expect_file_names(["a.txt", "bb.txt"])
     assert cryptic_page.selected_file_name() == "bb.txt"
-    cryptic_page.select_file(0)
+    cryptic_page.select_file("a.txt")
     cryptic_page.expect_selected_file("a.txt")
     assert cryptic_page.file_info()["size"] == 1
     assert cryptic_page.selected_file_name() == "a.txt"
@@ -60,15 +60,15 @@ def test_remove_files_from_list(cryptic_page):
     for name in ["a.txt", "b.txt", "c.txt"]:
         cryptic_page.upload_file(name, name.encode())
     # removing a file that is not selected keeps the selection
-    cryptic_page.remove_file(0)
+    cryptic_page.remove_file("a.txt")
     cryptic_page.expect_file_names(["b.txt", "c.txt"])
     cryptic_page.expect_selected_file("c.txt")
     # removing the selected file selects the previous one
-    cryptic_page.remove_file(1)
+    cryptic_page.remove_file("c.txt")
     cryptic_page.expect_file_names(["b.txt"])
     cryptic_page.expect_selected_file("b.txt")
     # removing the last file deselects
-    cryptic_page.remove_file(0)
+    cryptic_page.remove_file("b.txt")
     cryptic_page.expect_file_names([])
     expect(cryptic_page.by_test_id(DataTestId.FILE_INFO_FILENAME.value)).to_have_count(0)
 
@@ -76,8 +76,8 @@ def test_remove_files_from_list(cryptic_page):
 def test_remove_first_selected_file_selects_next(cryptic_page):
     cryptic_page.upload_file("a.txt", b"a")
     cryptic_page.upload_file("b.txt", b"b")
-    cryptic_page.select_file(0)
-    cryptic_page.remove_file(0)
+    cryptic_page.select_file("a.txt")
+    cryptic_page.remove_file("a.txt")
     cryptic_page.expect_file_names(["b.txt"])
     cryptic_page.expect_selected_file("b.txt")
 
@@ -85,7 +85,7 @@ def test_remove_first_selected_file_selects_next(cryptic_page):
 def test_download_file_from_list(cryptic_page):
     content = bytes(range(256)) * 4
     cryptic_page.upload_file("binary.bin", content, "application/octet-stream")
-    name, data = cryptic_page.download_file(0)
+    name, data = cryptic_page.download_file("binary.bin")
     assert name == "binary.bin"
     assert data == content
 
